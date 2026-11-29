@@ -40,6 +40,14 @@ def fetch(day):
 
 
 def parse(text):
+    try:
+        return _parse(text.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n"))
+    except (csv.Error, UnicodeError, ValueError) as e:
+        print(f"  skipped a file that could not be read: {e}")
+        return None
+
+
+def _parse(text):
     rd = csv.DictReader(io.StringIO(text), skipinitialspace=True)
     if not rd.fieldnames:
         return None
@@ -86,27 +94,40 @@ def load(path, default):
         return default
 
 
+def save_history(hist):
+    with open("history.json", "w") as f:
+        json.dump(hist, f, separators=(",", ":"))
+
+
 def main(today=None, start=START):
     today = today or datetime.now(IST).date()
     hist = load("history.json", {"dates": [], "s": {}})
     day = date.fromisoformat(hist["dates"][-1]) + timedelta(days=1) if hist["dates"] else start
-    t0, latest, finished, added = time.time(), None, True, 0
-    while day <= today:
-        if time.time() - t0 > TIME_LIMIT:
-            finished = False
-            print("Time limit reached. Run again to continue.")
-            break
-        if day.weekday() < 5:
-            text = fetch(day)
-            stocks = parse(text) if text else None
-            if stocks and len(stocks) > 500:
-                add_day(hist, day, stocks)
-                latest, added = (day, stocks), added + 1
-                time.sleep(0.15)
-        day += timedelta(days=1)
-    with open("history.json", "w") as f:
-        json.dump(hist, f, separators=(",", ":"))
-    print(f"History: added {added} days, now {len(hist['dates'])} days up to {hist['dates'][-1] if hist['dates'] else 'none'}")
+    t0, latest, finished, added, bad = time.time(), None, True, 0, 0
+    try:
+        while day <= today:
+            if time.time() - t0 > TIME_LIMIT:
+                finished = False
+                print("Time limit reached. Run again to continue.")
+                break
+            if day.weekday() < 5:
+                try:
+                    text = fetch(day)
+                    stocks = parse(text) if text else None
+                    if stocks and len(stocks) > 500:
+                        add_day(hist, day, stocks)
+                        latest, added = (day, stocks), added + 1
+                        if added % 200 == 0:
+                            save_history(hist)
+                            print(f"  checkpoint: {day}")
+                    time.sleep(0.15)
+                except Exception as e:
+                    bad += 1
+                    print(f"{day}: skipped ({type(e).__name__}: {e})")
+            day += timedelta(days=1)
+    finally:
+        save_history(hist)
+    print(f"History: added {added} days, skipped {bad}, now {len(hist['dates'])} days up to {hist['dates'][-1] if hist['dates'] else 'none'}")
     if latest and finished:
         old = load("data.json", {}).get("asof", "")
         if latest[0].isoformat() >= old:
