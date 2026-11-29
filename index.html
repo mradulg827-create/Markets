@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Global Markets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#000;--ink:#f4f4f2;--mute:#8a8a86;--line:#1f1f1e;--pill:#141414;--pill-line:#2b2b2a;
+  --up:#3ecf8e;--down:#ff6b5e;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+main{max-width:1100px;margin:0 auto;padding:48px 24px 140px}
+h1{font-size:clamp(44px,11vw,84px);font-weight:800;letter-spacing:-.04em;line-height:1;margin:0 0 14px}
+.meta{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:15px;margin-bottom:44px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.dot.open{background:var(--up);box-shadow:0 0 0 4px rgba(62,207,142,.15)}
+.row{display:grid;grid-template-columns:1fr 84px 112px 84px;align-items:center;gap:12px;padding:20px 0;border-top:1px solid var(--line)}
+.row:last-of-type{border-bottom:1px solid var(--line)}
+.name{font-size:17px;font-weight:600}
+.val{text-align:right;font-size:17px;font-weight:500}
+.chg{text-align:right;font-size:15px;font-weight:600}
+.up{color:var(--up)}.down{color:var(--down)}
+svg.spark{width:84px;height:30px;display:block;overflow:visible}
+.bar{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+select.pill{appearance:none;-webkit-appearance:none;background:var(--pill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23f4f4f2' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 16px center;color:var(--ink);border:1px solid var(--pill-line);border-radius:999px;padding:13px 42px 13px 20px;font:600 15px/1 "Manrope",system-ui,sans-serif;cursor:pointer;margin-top:6px;max-width:100%}
+select.pill:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+select.pill option,select.pill optgroup{background:#141414;color:#f4f4f2}
+#hmwrap{display:none}
+#hm{position:relative;width:100%;height:clamp(420px,64vh,720px)}
+.t{position:absolute;border-radius:3px;overflow:hidden;padding:6px 7px;color:#fff;line-height:1.15;transition:background-color .6s}
+.t b{display:block;font-weight:800;letter-spacing:-.01em}
+.t span{display:block;font-weight:600;opacity:.85;margin-top:2px}
+.g{position:absolute;font-size:12px;font-weight:600;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list{max-width:760px}
+.note{margin-top:28px;color:var(--mute);font-size:13px}
+nav{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;padding:5px;background:var(--pill);border:1px solid var(--pill-line);border-radius:999px;z-index:5;max-width:calc(100% - 24px)}
+nav .ind{position:absolute;top:5px;bottom:5px;left:0;width:0;background:var(--ink);border-radius:999px;transition:transform .28s cubic-bezier(.3,.8,.3,1),width .28s cubic-bezier(.3,.8,.3,1)}
+nav button{position:relative;z-index:1;appearance:none;border:0;background:transparent;color:var(--mute);font:600 15px/1 "Manrope",system-ui,sans-serif;padding:13px 20px;border-radius:999px;cursor:pointer;transition:color .2s}
+nav button[aria-selected="true"]{color:#000}
+nav button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (max-width:520px){
+  main{padding:36px 18px 130px}
+  .row{grid-template-columns:1fr 72px 88px;}
+  .row .chg{grid-column:2 / 4;grid-row:2;text-align:right}
+  .row .name{grid-column:1;grid-row:1 / 3}
+  svg.spark{width:72px}
+  nav button{padding:12px 15px;font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){nav .ind{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><h1 id="title">India</h1><select class="pill" id="view" aria-label="Index or sector"></select></div>
+  <div class="meta"><span class="dot" id="dot"></span><span id="status"></span></div>
+  <div id="hmwrap"><div id="hm"></div></div>
+  <div id="list"></div>
+  <p class="note"><span id="foot">Sample data for design review.</span></p>
+</main>
+
+<nav role="tablist" aria-label="Region" id="nav"><span class="ind" id="ind"></span></nav>
+
+<script>
+var R={
+  india:{label:"India",tz:"Asia/Kolkata",hrs:[555,930],i:[["Nifty 50",24850.4,0.42],["Sensex",81320.7,0.38],["Nifty Bank",53110.2,-0.21],["Nifty Midcap 100",58640.9,0.77],["India VIX",13.8,-2.4]]},
+  us:{label:"US",tz:"America/New_York",hrs:[570,960],i:[["S&P 500",6120.5,0.31],["Nasdaq Composite",20110.8,0.55],["Dow Jones",44230.1,-0.12],["Russell 2000",2280.3,0.9],["VIX",15.2,-3.1]]},
+  europe:{label:"Europe",tz:"Europe/London",hrs:[480,990],i:[["FTSE 100",8520.6,0.15],["DAX",19840.2,-0.34],["CAC 40",7480.9,0.22],["Euro Stoxx 50",5040.7,-0.08],["IBEX 35",11890.3,0.47]]},
+  china:{label:"China",tz:"Asia/Shanghai",hrs:[570,900],i:[["Shanghai Composite",3410.5,-0.27],["Shenzhen Component",10620.4,0.35],["CSI 300",3980.1,0.12],["Hang Seng",23140.8,-0.61],["ChiNext",2180.6,1.04]]}
+};
+
+var FEED_URL="data.json",LIVE=false,ASOF=""; /* set to a JSON endpoint returning {"SYMBOL": percentChange} for live data */
+var DATA="HDFCBANK,Banks,14,1;ICICIBANK,Banks,10,1;SBIN,Banks,7.5,1;KOTAKBANK,Banks,4,1;AXISBANK,Banks,3.8,1;INDUSINDBK,Banks,0.7,1;TCS,IT,12,1;INFY,IT,6.5,1;HCLTECH,IT,4.3,1;WIPRO,IT,2.8,0;TECHM,IT,1.6,1;LTIM,IT,1.7,0;RELIANCE,Oil & Gas,19,1;ONGC,Oil & Gas,3,0;BPCL,Oil & Gas,1.2,0;NTPC,Power,3.3,1;POWERGRID,Power,3,1;COALINDIA,Metals & Mining,2.4,0;TATASTEEL,Metals & Mining,2,1;JSWSTEEL,Metals & Mining,2.5,1;HINDALCO,Metals & Mining,1.6,0;BAJFINANCE,Financial Services,5.5,1;BAJAJFINSV,Financial Services,3,1;SBILIFE,Financial Services,1.9,0;JIOFIN,Financial Services,1.8,0;HDFCLIFE,Financial Services,1.5,0;SHRIRAMFIN,Financial Services,1.2,0;MARUTI,Auto,4,1;M&M,Auto,4.2,1;BAJAJ-AUTO,Auto,2.4,0;EICHERMOT,Auto,1.6,0;HEROMOTOCO,Auto,0.9,0;HINDUNILVR,FMCG,5.5,1;ITC,FMCG,5,1;NESTLEIND,FMCG,2,1;BRITANNIA,FMCG,1.4,0;TATACONSUM,FMCG,1.2,0;SUNPHARMA,Pharma & Healthcare,4,1;CIPLA,Pharma & Healthcare,1.3,0;DRREDDY,Pharma & Healthcare,1.1,0;APOLLOHOSP,Pharma & Healthcare,1.1,0;BHARTIARTL,Telecom,11,1;LT,Infrastructure,5,1;ULTRACEMCO,Infrastructure,3.5,1;ADANIPORTS,Infrastructure,3,1;ADANIENT,Infrastructure,2.9,0;GRASIM,Infrastructure,1.8,0;TITAN,Consumer,3.2,1;ASIANPAINT,Consumer,2.3,1;TRENT,Consumer,1.6,0";
+var seed=7;function rnd(){seed=(seed*9301+49297)%233280;return seed/233280}
+var bias={};
+var rows=DATA.split(";").map(function(x){var a=x.split(",");if(!(a[1] in bias))bias[a[1]]=(rnd()-.5)*2;return{s:a[0],sec:a[1],v:+a[2],sx:a[3]==="1",p:0}});
+rows.forEach(function(r){r.p=+(bias[r.sec]+(rnd()-.5)*3).toFixed(2);r.pc=+(150+rnd()*3500).toFixed(2);r.px=+(r.pc*(1+r.p/100)).toFixed(2)});
+var SECS=Object.keys(bias).sort();
+var V="idx:n50",tiles=[];
+function members(){
+  if(V==="idx:bank")return pool().filter(function(r){return r.sec==="Banks"});
+  if(V==="idx:sensex")return pool().filter(function(r){return r.sx});
+  if(V.indexOf("sec:")===0)return pool().filter(function(r){return r.sec===V.slice(4)});
+  return pool();
+}
+function worst(row,s){var sum=0,mx=0,mn=1e18;row.forEach(function(a){sum+=a;mx=Math.max(mx,a);mn=Math.min(mn,a)});return Math.max(s*s*mx/(sum*sum),sum*sum/(s*s*mn))}
+function squarify(it,x,y,w,h){
+  var k=w*h/it.reduce(function(a,b){return a+b.v},0),ar=it.map(function(i){return i.v*k}),i=0,n;
+  while(i<it.length){
+    var s=Math.min(w,h),row=[ar[i]],j=i+1;
+    while(j<it.length&&worst(row.concat(ar[j]),s)<=worst(row,s)){row.push(ar[j]);j++}
+    var sum=row.reduce(function(a,b){return a+b},0);
+    if(w>=h){var rw=sum/h,yy=y;for(n=0;n<row.length;n++){var rh=row[n]/rw;it[i+n].r=[x,yy,rw,rh];yy+=rh}x+=rw;w-=rw}
+    else{var rh2=sum/w,xx=x;for(n=0;n<row.length;n++){var cw=row[n]/rh2;it[i+n].r=[xx,y,cw,rh2];xx+=cw}y+=rh2;h-=rh2}
+    i=j;
+  }
+}
+function mix(a,b,t){return a.map(function(v,i){return Math.round(v+(b[i]-v)*t)})}
+function col(p){var t=Math.min(1,Math.abs(p)/3),m=mix([30,30,30],p>=0?[31,160,100]:[205,64,54],t);return "rgb("+m.join(",")+")"}
+function build(){
+  var hm=document.getElementById("hm"),W=hm.clientWidth,H=hm.clientHeight;
+  hm.textContent="";tiles=[];
+  var g={};members().forEach(function(r){(g[r.sec]=g[r.sec]||[]).push(r)});
+  var gl=Object.keys(g).map(function(k){var it=g[k].sort(function(a,b){return b.v-a.v});return{k:k,it:it,v:it.reduce(function(a,b){return a+b.v},0)}}).sort(function(a,b){return b.v-a.v});
+  var multi=gl.length>1;
+  if(multi)squarify(gl,0,0,W,H);else gl[0].r=[0,0,W,H];
+  gl.forEach(function(G){
+    var r=G.r,top=multi?18:0;
+    if(multi){var l=document.createElement("div");l.className="g";l.textContent=G.k;l.style.cssText="left:"+(r[0]+3)+"px;top:"+(r[1]+1)+"px;width:"+Math.max(0,r[2]-6)+"px";hm.appendChild(l)}
+    squarify(G.it,r[0],r[1]+top,r[2],r[3]-top);
+    G.it.forEach(function(c){
+      var q=c.r,w=q[2]-2,h=q[3]-2,e=document.createElement("div");e.className="t";
+      e.style.cssText="left:"+(q[0]+1)+"px;top:"+(q[1]+1)+"px;width:"+w+"px;height:"+h+"px;font-size:"+Math.max(10,Math.min(20,Math.min(w,h)/4.4))+"px";
+      var b=document.createElement("b"),sp=document.createElement("span");
+      b.textContent=c.s;e.appendChild(b);e.appendChild(sp);
+      if(w<40||h<22)b.style.display="none";
+      if(w<96||h<46)sp.style.display="none";
+      hm.appendChild(e);tiles.push({e:e,sp:sp,r:c});
+    });
+  });
+  paint();
+}
+function paint(){
+  var up=0,dn=0;
+  tiles.forEach(function(t){var p=t.r.p;t.e.style.backgroundColor=col(p);t.sp.textContent="\u20b9"+t.r.px.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})+" ("+(p>=0?"+":"\u2212")+Math.abs(p).toFixed(2)+"%)";t.e.title=t.r.s+" \u00b7 "+t.r.sec;if(p>=0)up++;else dn++});
+  var f=document.getElementById("foot");
+  if(f)f.textContent=up+" up, "+dn+" down. "+(LIVE?"NSE closing prices for "+fmtDate(ASOF)+". Updates each weekday evening.":"Placeholder prices shown: data.json could not be loaded.");
+}
+function pool(){return LIVE?pool().filter(function(r){return r.ok}):rows}
+function fmtDate(d){return new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
+function pull(){
+  return fetch(FEED_URL+"?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    var n=0;rows.forEach(function(r){var q=j.stocks&&j.stocks[r.s];r.ok=!!q;if(q){r.pc=q.p;r.px=q.c;r.p=+((q.c/q.p-1)*100).toFixed(2);n++}});
+    LIVE=n>0;ASOF=j.asof;return LIVE;
+  }).catch(function(){return false});
+}
+setInterval(function(){if(document.hidden)return;pull().then(function(ok){if(ok&&cur==="india")paint()})},300000);
+(function(){
+  var sel=document.getElementById("view");
+  function og(label,items){var g=document.createElement("optgroup");g.label=label;items.forEach(function(i){var o=document.createElement("option");o.value=i[0];o.textContent=i[1];if(i[2])o.disabled=true;g.appendChild(o)});sel.appendChild(g)}
+  og("Indices",[["idx:n50","Nifty 50"],["idx:n500","Nifty 500 (needs live feed)",1],["idx:bank","Nifty Bank"],["idx:mid","Nifty Midcap 100 (needs live feed)",1],["idx:sensex","Sensex"]]);
+  og("Sectors",SECS.map(function(k){return["sec:"+k,k]}));
+  sel.onchange=function(){V=sel.value;build()};
+})();
+
+var keys=Object.keys(R),cur="india";
+
+function spark(seed,pct){
+  var s=seed*9301+49297,pts=[],y=15,n=24,i;
+  for(i=0;i<n;i++){s=(s*9301+49297)%233280;y+=(s/233280-.5)*7+(pct>=0?-.35:.35);pts.push(y);}
+  var mn=Math.min.apply(null,pts),mx=Math.max.apply(null,pts),rg=(mx-mn)||1;
+  var d=pts.map(function(v,k){return (k?"L":"M")+(k*(84/(n-1))).toFixed(1)+","+(28-((v-mn)/rg)*26).toFixed(1)}).join("");
+  return '<svg class="spark" viewBox="0 0 84 30" aria-hidden="true"><path d="'+d+'" fill="none" stroke="'+(pct>=0?"#3ecf8e":"#ff6b5e")+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function fmt(v){return v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+
+function clock(r){
+  var p=new Intl.DateTimeFormat("en-GB",{timeZone:r.tz,hour:"2-digit",minute:"2-digit",weekday:"short",hour12:false}).formatToParts(new Date()),o={};
+  p.forEach(function(x){o[x.type]=x.value});
+  var m=(+o.hour%24)*60+(+o.minute),wk=["Sat","Sun"].indexOf(o.weekday)<0;
+  return {t:o.hour+":"+o.minute,open:wk&&m>=r.hrs[0]&&m<r.hrs[1]};
+}
+function status(){
+  var c=clock(R[cur]);
+  document.getElementById("dot").className="dot"+(c.open?" open":"");
+  document.getElementById("status").textContent=(c.open?"Open":"Closed")+" \u00b7 local time "+c.t;
+}
+function render(){
+  var r=R[cur];
+  document.getElementById("title").textContent=r.label;
+  var isIn=cur==="india";
+  document.getElementById("hmwrap").style.display=isIn?"block":"none";
+  document.getElementById("view").style.display=isIn?"":"none";
+  document.getElementById("list").style.display=isIn?"none":"block";
+  var ft=document.getElementById("foot");if(!isIn)ft.textContent="Sample data for design review.";
+  if(isIn)build();
+  document.getElementById("list").innerHTML=isIn?"":r.i.map(function(x,k){
+    var up=x[2]>=0;
+    return '<div class="row"><div class="name">'+x[0]+'</div>'+spark(k+cur.length*7,x[2])+'<div class="val">'+fmt(x[1])+'</div><div class="chg '+(up?"up":"down")+'">'+(up?"+":"\u2212")+Math.abs(x[2]).toFixed(2)+'%</div></div>';
+  }).join("");
+  status();
+  var nav=document.getElementById("nav"),ind=document.getElementById("ind");
+  nav.querySelectorAll("button").forEach(function(b){
+    var on=b.dataset.k===cur;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1;
+    if(on){ind.style.width=b.offsetWidth+"px";ind.style.transform="translateX("+(b.offsetLeft)+"px)";}
+  });
+}
+function go(k){if(R[k]){cur=k;if(location.hash!=="#"+k)location.hash=k;render();}}
+
+var nav=document.getElementById("nav");
+keys.forEach(function(k){
+  var b=document.createElement("button");
+  b.textContent=R[k].label;b.dataset.k=k;b.setAttribute("role","tab");
+  b.onclick=function(){go(k)};
+  b.onkeydown=function(e){
+    var i=keys.indexOf(cur);
+    if(e.key==="ArrowRight")go(keys[(i+1)%keys.length]);
+    if(e.key==="ArrowLeft")go(keys[(i+keys.length-1)%keys.length]);
+  };
+  nav.appendChild(b);
+});
+window.addEventListener("hashchange",function(){var k=location.hash.slice(1);if(R[k]&&k!==cur){cur=k;render();}});
+if(R[location.hash.slice(1)])cur=location.hash.slice(1);
+render();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(render);
+window.addEventListener("resize",render);
+setInterval(status,30000);
+pull().then(function(ok){if(ok&&cur==="india")build()});
+</script>
+</body>
+</html>
