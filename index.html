@@ -77,7 +77,7 @@ var R={
   china:{label:"China",tz:"Asia/Shanghai",hrs:[570,900],i:[["Shanghai Composite",3410.5,-0.27],["Shenzhen Component",10620.4,0.35],["CSI 300",3980.1,0.12],["Hang Seng",23140.8,-0.61],["ChiNext",2180.6,1.04]]}
 };
 
-var FEED_URL="data.json",LIVE=false,ASOF=""; /* set to a JSON endpoint returning {"SYMBOL": percentChange} for live data */
+var FEED_URL="data.json",LIVE=false,ASOF="",ERR=""; /* set to a JSON endpoint returning {"SYMBOL": percentChange} for live data */
 var DATA="HDFCBANK,Banks,14,1;ICICIBANK,Banks,10,1;SBIN,Banks,7.5,1;KOTAKBANK,Banks,4,1;AXISBANK,Banks,3.8,1;INDUSINDBK,Banks,0.7,1;TCS,IT,12,1;INFY,IT,6.5,1;HCLTECH,IT,4.3,1;WIPRO,IT,2.8,0;TECHM,IT,1.6,1;LTIM,IT,1.7,0;RELIANCE,Oil & Gas,19,1;ONGC,Oil & Gas,3,0;BPCL,Oil & Gas,1.2,0;NTPC,Power,3.3,1;POWERGRID,Power,3,1;COALINDIA,Metals & Mining,2.4,0;TATASTEEL,Metals & Mining,2,1;JSWSTEEL,Metals & Mining,2.5,1;HINDALCO,Metals & Mining,1.6,0;BAJFINANCE,Financial Services,5.5,1;BAJAJFINSV,Financial Services,3,1;SBILIFE,Financial Services,1.9,0;JIOFIN,Financial Services,1.8,0;HDFCLIFE,Financial Services,1.5,0;SHRIRAMFIN,Financial Services,1.2,0;MARUTI,Auto,4,1;M&M,Auto,4.2,1;BAJAJ-AUTO,Auto,2.4,0;EICHERMOT,Auto,1.6,0;HEROMOTOCO,Auto,0.9,0;HINDUNILVR,FMCG,5.5,1;ITC,FMCG,5,1;NESTLEIND,FMCG,2,1;BRITANNIA,FMCG,1.4,0;TATACONSUM,FMCG,1.2,0;SUNPHARMA,Pharma & Healthcare,4,1;CIPLA,Pharma & Healthcare,1.3,0;DRREDDY,Pharma & Healthcare,1.1,0;APOLLOHOSP,Pharma & Healthcare,1.1,0;BHARTIARTL,Telecom,11,1;LT,Infrastructure,5,1;ULTRACEMCO,Infrastructure,3.5,1;ADANIPORTS,Infrastructure,3,1;ADANIENT,Infrastructure,2.9,0;GRASIM,Infrastructure,1.8,0;TITAN,Consumer,3.2,1;ASIANPAINT,Consumer,2.3,1;TRENT,Consumer,1.6,0";
 var seed=7;function rnd(){seed=(seed*9301+49297)%233280;return seed/233280}
 var bias={};
@@ -132,15 +132,17 @@ function paint(){
   var up=0,dn=0;
   tiles.forEach(function(t){var p=t.r.p;t.e.style.backgroundColor=col(p);t.sp.textContent="\u20b9"+t.r.px.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})+" ("+(p>=0?"+":"\u2212")+Math.abs(p).toFixed(2)+"%)";t.e.title=t.r.s+" \u00b7 "+t.r.sec;if(p>=0)up++;else dn++});
   var f=document.getElementById("foot");
-  if(f)f.textContent=up+" up, "+dn+" down. "+(LIVE?"NSE closing prices for "+fmtDate(ASOF)+". Updates each weekday evening.":"Placeholder prices shown: data.json could not be loaded.");
+  if(f)f.textContent=up+" up, "+dn+" down. "+(LIVE?"NSE closing prices for "+fmtDate(ASOF)+". Updates each weekday evening.":(ERR?"Placeholder prices shown. Reason: "+ERR+".":"Loading prices\u2026"))+" [v3]";
 }
-function pool(){return LIVE?pool().filter(function(r){return r.ok}):rows}
+function pool(){return LIVE?rows.filter(function(r){return r.ok}):rows}
 function fmtDate(d){return new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
 function pull(){
-  return fetch(FEED_URL+"?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-    var n=0;rows.forEach(function(r){var q=j.stocks&&j.stocks[r.s];r.ok=!!q;if(q){r.pc=q.p;r.px=q.c;r.p=+((q.c/q.p-1)*100).toFixed(2);n++}});
-    LIVE=n>0;ASOF=j.asof;return LIVE;
-  }).catch(function(){return false});
+  return fetch(FEED_URL+"?t="+Date.now()).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(function(j){
+    var n=0,tot=Object.keys(j.stocks||{}).length;
+    rows.forEach(function(r){var q=j.stocks&&j.stocks[r.s];r.ok=!!q;if(q){r.pc=q.p;r.px=q.c;r.p=+((q.c/q.p-1)*100).toFixed(2);n++}});
+    if(!n){ERR="file loaded ("+tot+" symbols, date "+j.asof+") but none matched";return false}
+    LIVE=true;ASOF=j.asof;ERR="";return true;
+  }).catch(function(e){ERR=String(e&&e.message||e);return false});
 }
 setInterval(function(){if(document.hidden)return;pull().then(function(ok){if(ok&&cur==="india")paint()})},300000);
 (function(){
@@ -213,7 +215,7 @@ render();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(render);
 window.addEventListener("resize",render);
 setInterval(status,30000);
-pull().then(function(ok){if(ok&&cur==="india")build()});
+pull().then(function(ok){if(cur==="india"){if(ok)build();else paint()}});
 </script>
 </body>
 </html>
