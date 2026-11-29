@@ -104,7 +104,7 @@ var R={
   china:{label:"China",tz:"Asia/Shanghai",hrs:[570,900],i:[["Shanghai Composite",3410.5,-0.27],["Shenzhen Component",10620.4,0.35],["CSI 300",3980.1,0.12],["Hang Seng",23140.8,-0.61],["ChiNext",2180.6,1.04]]}
 };
 
-var FEED_URL="data.json",LIVE=false,ASOF="",ERR=""; /* set to a JSON endpoint returning {"SYMBOL": percentChange} for live data */
+var FEED_URL="data.json",LIVE=false,ASOF="",ERR="",IDX=null,NAMES={},IND={},DS=null; /* set to a JSON endpoint returning {"SYMBOL": percentChange} for live data */
 var DATA="HDFCBANK,Banks,10.01,1;ICICIBANK,Banks,9.11,1;SBIN,Banks,3.93,1;AXISBANK,Banks,3.22,1;KOTAKBANK,Banks,2.61,1;TCS,IT,2.12,1;INFY,IT,3.56,1;HCLTECH,IT,1.27,1;TECHM,IT,0.92,1;WIPRO,IT,0.44,0;RELIANCE,Oil & Gas,8.04,1;ONGC,Oil & Gas,0.84,0;NTPC,Power,1.45,1;POWERGRID,Power,1.08,1;COALINDIA,Metals & Mining,0.87,0;TATASTEEL,Metals & Mining,1.38,1;JSWSTEEL,Metals & Mining,1.09,0;HINDALCO,Metals & Mining,1.37,0;BAJFINANCE,Financial Services,2.63,1;BAJAJFINSV,Financial Services,1.06,1;SHRIRAMFIN,Financial Services,1.41,0;JIOFIN,Financial Services,0.72,0;SBILIFE,Financial Services,0.73,0;HDFCLIFE,Financial Services,0.52,0;MARUTI,Auto,1.62,1;M&M,Auto,2.77,1;BAJAJ-AUTO,Auto,1.17,0;EICHERMOT,Auto,1.0,0;TMPV,Auto,0.61,1;HINDUNILVR,FMCG,1.63,1;ITC,FMCG,2.34,1;NESTLEIND,FMCG,0.95,1;TATACONSUM,FMCG,0.63,0;SUNPHARMA,Pharma & Healthcare,1.83,1;CIPLA,Pharma & Healthcare,0.73,0;DRREDDY,Pharma & Healthcare,0.65,0;APOLLOHOSP,Pharma & Healthcare,0.82,0;MAXHEALTH,Pharma & Healthcare,0.67,0;BHARTIARTL,Telecom,5.3,1;LT,Industrials,4.29,1;BEL,Industrials,1.33,1;ADANIPORTS,Industrials,1.13,1;ADANIENT,Industrials,0.78,0;ULTRACEMCO,Cement,1.23,1;GRASIM,Cement,1.12,0;TITAN,Consumer,1.9,1;ASIANPAINT,Consumer,1.08,0;TRENT,Consumer,0.89,0;ETERNAL,Consumer,2.1,1;INDIGO,Consumer,1.07,0";
 var seed=7;function rnd(){seed=(seed*9301+49297)%233280;return seed/233280}
 var bias={};
@@ -112,7 +112,13 @@ var rows=DATA.split(";").map(function(x){var a=x.split(",");if(!(a[1] in bias))b
 rows.forEach(function(r){r.p=+(bias[r.sec]+(rnd()-.5)*3).toFixed(2);r.pc=+(150+rnd()*3500).toFixed(2);r.px=+(r.pc*(1+r.p/100)).toFixed(2)});
 var SECS=Object.keys(bias).sort();
 var V="idx:n50",tiles=[];
+function ixRows(name){
+  var out=[];(IDX&&IDX[name]||[]).forEach(function(s){var q=DS&&DS[s];if(!q)return;
+    out.push({s:s,sec:IND[s]||"Other",v:Math.pow(Math.max(q.t||0,10),0.3),pc:q.p,px:q.c,p:+((q.c/q.p-1)*100).toFixed(2),ok:true,name:NAMES[s]||""})});
+  return out;
+}
 function members(){
+  if(V.indexOf("ix:")===0)return ixRows(V.slice(3));
   if(V==="idx:bank")return pool().filter(function(r){return r.sec==="Banks"});
   if(V==="idx:sensex")return pool().filter(function(r){return r.sx});
   if(V.indexOf("sec:")===0)return pool().filter(function(r){return r.sec===V.slice(4)});
@@ -133,9 +139,11 @@ function squarify(it,x,y,w,h){
 function mix(a,b,t){return a.map(function(v,i){return Math.round(v+(b[i]-v)*t)})}
 function col(p){return p>=0?"#168a46":"#c7312b"}
 function build(){
-  var hm=document.getElementById("hm"),W=hm.clientWidth,H=hm.clientHeight;
+  var hm=document.getElementById("hm"),mem=members();
+  hm.style.height=mem.length>100?"1200px":"";
+  var W=hm.clientWidth,H=hm.clientHeight;
   hm.textContent="";tiles=[];
-  var g={};members().forEach(function(r){(g[r.sec]=g[r.sec]||[]).push(r)});
+  var g={};mem.forEach(function(r){(g[r.sec]=g[r.sec]||[]).push(r)});
   var gl=Object.keys(g).map(function(k){var it=g[k].sort(function(a,b){return b.v-a.v});return{k:k,it:it,v:it.reduce(function(a,b){return a+b.v},0)}}).sort(function(a,b){return b.v-a.v});
   var multi=gl.length>1;
   if(multi)squarify(gl,0,0,W,H);else gl[0].r=[0,0,W,H];
@@ -165,42 +173,56 @@ function paint(){
     t.e.style.backgroundColor=col(p);
     if(t.pr)t.pr.textContent="\u20b9"+t.r.px.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
     if(t.ch)t.ch.textContent=t.m===2?"("+sg+")":sg;
-    t.e.title=t.r.s+" \u00b7 "+t.r.sec+" \u00b7 "+sg;
+    t.e.title=(t.r.name?t.r.name+" ("+t.r.s+")":t.r.s)+" \u00b7 "+t.r.sec+" \u00b7 "+sg;
     if(p>=0)up++;else dn++;
   });
-  var miss=LIVE?rows.filter(function(r){return !r.ok}).map(function(r){return r.s}):[];
+  var miss=LIVE&&V.indexOf("ix:")!==0?rows.filter(function(r){return !r.ok}).map(function(r){return r.s}):[];
   var f=document.getElementById("foot");
-  if(f)f.textContent=up+" up, "+dn+" down. "+(LIVE?"NSE closing prices for "+fmtDate(ASOF)+". Updates each weekday evening."+(miss.length?" Not found in NSE file: "+miss.join(", ")+".":""):(ERR?"Placeholder prices shown. Reason: "+ERR+".":"Loading prices\u2026"))+" [v6]";
+  if(f)f.textContent=up+" up, "+dn+" down. "+(LIVE?"NSE closing prices for "+fmtDate(ASOF)+". Updates each weekday evening."+(miss.length?" Not found in NSE file: "+miss.join(", ")+".":"")+(V.indexOf("ix:")===0?" Tile size shows value traded that day.":""):(ERR?"Placeholder prices shown. Reason: "+ERR+".":"Loading prices\u2026"))+" [v7]";
 }
 function pool(){return LIVE?rows.filter(function(r){return r.ok}):rows}
 function fmtDate(d){return new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
 function pull(){
   return fetch(FEED_URL+"?t="+Date.now()).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(function(j){
-    var n=0,tot=Object.keys(j.stocks||{}).length;
+    var n=0,tot=Object.keys(j.stocks||{}).length;DS=j.stocks||{};
     rows.forEach(function(r){var q=j.stocks&&j.stocks[r.s];r.ok=!!q;if(q){r.pc=q.p;r.px=q.c;r.p=+((q.c/q.p-1)*100).toFixed(2);n++}});
     if(!n){ERR="file loaded ("+tot+" symbols, date "+j.asof+") but none matched";return false}
     LIVE=true;ASOF=j.asof;ERR="";return true;
   }).catch(function(e){ERR=String(e&&e.message||e);return false});
 }
-setInterval(function(){if(document.hidden)return;pull().then(function(ok){if(ok&&cur==="india")paint()})},300000);
-(function(){
-  var sel=document.getElementById("view");
+setInterval(function(){if(document.hidden)return;pull().then(function(ok){if(ok&&cur==="india"){if(V.indexOf("ix:")===0)build();else paint()}})},300000);
+var BROAD=["Nifty 500","Nifty Next 50","Nifty Midcap 100","Nifty Smallcap 100"];
+function buildMenu(){
+  var sel=document.getElementById("view"),keep=V;sel.innerHTML="";
   function og(label,items){var g=document.createElement("optgroup");g.label=label;items.forEach(function(i){var o=document.createElement("option");o.value=i[0];o.textContent=i[1];if(i[2])o.disabled=true;g.appendChild(o)});sel.appendChild(g)}
-  og("Indices",[["idx:n50","Nifty 50"],["idx:n500","Nifty 500 (needs live feed)",1],["idx:bank","Nifty Bank"],["idx:mid","Nifty Midcap 100 (needs live feed)",1],["idx:sensex","Sensex (approx.)"]]);
-  og("Sectors",SECS.map(function(k){return["sec:"+k,k]}));
-  sel.onchange=function(){V=sel.value;build()};
-})();
+  if(!IDX){
+    og("Indices",[["idx:n50","Nifty 50"],["idx:n500","Nifty 500 (loading)",1],["idx:bank","Nifty Bank"],["idx:mid","Nifty Midcap 100 (loading)",1],["idx:sensex","Sensex (approx.)"]]);
+    og("Sectors",SECS.map(function(k){return["sec:"+k,k]}));
+  }else{
+    var br=[["idx:n50","Nifty 50"]],sc=[];
+    BROAD.forEach(function(n){if(IDX[n])br.push(["ix:"+n,n]);else br.push(["x:"+n,n+" (list not loaded)",1])});
+    br.push(["idx:sensex","Sensex (approx.)"]);
+    og("Broad market",br);
+    Object.keys(IDX).forEach(function(n){if(n!=="Nifty 50"&&BROAD.indexOf(n)<0)sc.push(["ix:"+n,n])});
+    if(sc.length)og("Sectors",sc);
+  }
+  var ok=Array.prototype.some.call(sel.options,function(o){return o.value===keep&&!o.disabled});
+  V=ok?keep:"idx:n50";sel.value=V;
+}
+document.getElementById("view").onchange=function(){V=this.value;build()};
+buildMenu();
 
 
-var HIST=null,CS="",CR="1Y",CD=null,RG={"1W":7,"1M":30,"6M":182,"1Y":365,"5Y":1826,"Max":0},RN={"1W":"1 week","1M":"1 month","6M":"6 months","1Y":"1 year","5Y":"5 years","Max":"all time"};
+
+var HIST=null,HD=null,HS={},CS="",CR="1Y",CD=null,RG={"1W":7,"1M":30,"6M":182,"1Y":365,"5Y":1826,"Max":0},RN={"1W":"1 week","1M":"1 month","6M":"6 months","1Y":"1 year","5Y":"5 years","Max":"all time"};
 var CW=800,CH=360,CL=8,CRt=70,CT=12,CB=28,CM={mn:0,mx:1};
 function fd(i){return new Date(i+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
 function fp(v){return "\u20b9"+v.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function fpc(v){return (v>=0?"+":"\u2212")+Math.abs(v).toFixed(2)+"%"}
 function series(sym,rg){
-  var d=HIST.dates,v=HIST.s[sym];if(!v||!d.length)return null;
+  var d=HD,h=HS[sym];if(!d||!h||!h.v.length)return null;
   var last=d[d.length-1],cut=RG[rg]?new Date(new Date(last+"T00:00:00").getTime()-RG[rg]*864e5).toISOString().slice(0,10):"";
-  var X=[],Y=[],i;for(i=0;i<d.length;i++){if(v[i]!=null&&d[i]>=cut){X.push(d[i]);Y.push(v[i])}}
+  var X=[],Y=[],i,k;for(i=0;i<h.v.length;i++){k=h.o+i;if(h.v[i]!=null&&d[k]&&d[k]>=cut){X.push(d[k]);Y.push(h.v[i])}}
   return{X:X,Y:Y};
 }
 function cx(i,n){return CL+(n>1?i/(n-1):0)*(CW-CL-CRt)}
@@ -230,21 +252,22 @@ function drawChart(){
   function lv(){ln.style.display="none";dt.style.display="none";mi.innerHTML=base}
   svg.addEventListener("pointermove",mv);svg.addEventListener("pointerleave",lv);
 }
-function loadHist(){
-  if(HIST)return Promise.resolve(HIST);
-  return fetch("history.json?d="+(ASOF||"x")).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).then(function(j){HIST=j;return j});
-}
+function fnm(x){return x.replace(/[^A-Za-z0-9_-]/g,"_")}
+function getJ(u,tag){return fetch(u).then(function(r){if(!r.ok)throw new Error(tag+" HTTP "+r.status);return r.json()})}
+function loadDates(){return HD?Promise.resolve(HD):getJ("history/dates.json?d="+(ASOF||"x"),"dates").then(function(j){HD=j.dates;return HD})}
+function loadStock(sym){return HS[sym]?Promise.resolve(HS[sym]):getJ("history/"+fnm(sym)+".json?d="+(ASOF||"x"),"stock").then(function(j){HS[sym]=j;return j})}
 function openChart(sym){
   CS=sym;var md=document.getElementById("md"),row=rows.filter(function(r){return r.s===sym})[0];
-  document.getElementById("mt").innerHTML=sym+"<small></small>";document.getElementById("mt").firstChild.nextSibling.textContent=row?row.sec:"";
+  document.getElementById("mt").innerHTML=sym+"<small></small>";document.getElementById("mt").firstChild.nextSibling.textContent=NAMES[sym]||(row?row.sec:"");
   md.className="md on";md.setAttribute("aria-hidden","false");
   document.getElementById("mi").innerHTML="";document.getElementById("cv").innerHTML="<p>Loading history\u2026</p>";
-  loadHist().then(drawChart).catch(function(e){document.getElementById("cv").innerHTML="<p>History is not available yet ("+e.message+"). The daily job builds it: open the Actions tab in your repo and run Update data.</p>"});
+  Promise.all([loadDates(),loadStock(sym)]).then(drawChart).catch(function(e){
+    document.getElementById("cv").innerHTML="<p>"+(/^stock/.test(e.message)?"No chart history for "+sym+" yet. Companies that were not tracked from the start build it day by day.":"History is not available yet ("+e.message.replace(/^dates /,"")+"). Run Update data in your repo's Actions tab.")+"</p>"});
 }
 function closeChart(){var md=document.getElementById("md");md.className="md";md.setAttribute("aria-hidden","true")}
 (function(){
   var rg=document.getElementById("rg");
-  Object.keys(RG).forEach(function(k){var b=document.createElement("button");b.textContent=k;b.setAttribute("aria-label",RN[k]);b.onclick=function(){CR=k;if(HIST)drawChart()};rg.appendChild(b)});
+  Object.keys(RG).forEach(function(k){var b=document.createElement("button");b.textContent=k;b.setAttribute("aria-label",RN[k]);b.onclick=function(){CR=k;if(HD&&HS[CS])drawChart()};rg.appendChild(b)});
   document.getElementById("mx").onclick=closeChart;
   document.getElementById("md").onclick=function(e){if(e.target===this)closeChart()};
   document.addEventListener("keydown",function(e){if(e.key==="Escape")closeChart()});
@@ -313,6 +336,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(render);
 window.addEventListener("resize",render);
 setInterval(status,30000);
 pull().then(function(ok){if(cur==="india"){if(ok)build();else paint()}});
+fetch("indices.json?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){IDX=j.idx||{};NAMES=j.names||{};IND=j.ind||{};buildMenu()}).catch(function(){});
 </script>
 </body>
 </html>
