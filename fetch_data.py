@@ -22,8 +22,11 @@ HOSTS = ["https://nsearchives.nseindia.com/content/indices/",
          "https://www.niftyindices.com/IndexConstituent/"]
 INDEX_FILES = {
     "Nifty 50": "ind_nifty50list.csv", "Nifty Next 50": "ind_niftynext50list.csv",
-    "Nifty 500": "ind_nifty500list.csv", "Nifty Midcap 100": "ind_niftymidcap100list.csv",
-    "Nifty Smallcap 100": "ind_niftysmallcap100list.csv",
+    "Nifty 500": "ind_nifty500list.csv", "Nifty 200": "ind_nifty200list.csv", "Nifty 100": "ind_nifty100list.csv",
+    "Nifty Midcap 150": "ind_niftymidcap150list.csv", "Nifty Midcap 100": "ind_niftymidcap100list.csv",
+    "Nifty Midcap 50": "ind_niftymidcap50list.csv", "Nifty Smallcap 250": "ind_niftysmallcap250list.csv",
+    "Nifty Smallcap 100": "ind_niftysmallcap100list.csv", "Nifty LargeMidcap 250": "ind_niftylargemidcap250list.csv",
+    "Nifty MidSmallcap 400": "ind_niftymidsmallcap400list.csv", "Nifty Microcap 250": "ind_niftymicrocap250_list.csv",
     "Nifty Bank": "ind_niftybanklist.csv", "Nifty Private Bank": "ind_nifty_privatebanklist.csv",
     "Nifty PSU Bank": "ind_niftypsubanklist.csv", "Nifty Financial Services": "ind_niftyfinancelist.csv",
     "Nifty IT": "ind_niftyitlist.csv", "Nifty Pharma": "ind_niftypharmalist.csv",

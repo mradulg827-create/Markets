@@ -56,6 +56,15 @@ select.pill option,select.pill optgroup{background:#141414;color:#f4f4f2}
 .rg button:focus-visible,.mx:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 #cv svg{width:100%;height:auto;display:block;touch-action:none}
 #cv p{color:var(--mute);margin:40px 0;font-size:15px}
+#ov{display:none;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:#0b0b0b;border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;min-width:0}
+.card:hover,.card:focus-visible{border-color:#3a3a38;outline:none}
+.card .ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card .ch b{font-size:16px;font-weight:600}
+.card .ch span{font-size:14px;font-weight:600}
+.card .st{font-size:12px;color:var(--mute);margin-top:3px}
+.mm{position:relative;height:150px;margin-top:10px}
+.mm i{position:absolute;display:block}
 #list{max-width:760px}
 .note{margin-top:28px;color:var(--mute);font-size:13px}
 nav{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;padding:5px;background:var(--pill);border:1px solid var(--pill-line);border-radius:999px;z-index:5;max-width:calc(100% - 24px)}
@@ -79,7 +88,7 @@ nav button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 <main>
   <div class="bar"><h1 id="title">India</h1><select class="pill" id="view" aria-label="Index or sector"></select></div>
   <div class="meta"><span class="dot" id="dot"></span><span id="status"></span></div>
-  <div id="hmwrap"><div id="hm"></div></div>
+  <div id="hmwrap"><div id="ov"></div><div id="hm"></div></div>
   <div id="list"></div>
   <p class="note"><span id="foot">Sample data for design review.</span></p>
 </main>
@@ -111,7 +120,7 @@ var bias={};
 var rows=DATA.split(";").map(function(x){var a=x.split(",");if(!(a[1] in bias))bias[a[1]]=(rnd()-.5)*2;return{s:a[0],sec:a[1],v:Math.pow(+a[2],0.5),sx:a[3]==="1",p:0}});
 rows.forEach(function(r){r.p=+(bias[r.sec]+(rnd()-.5)*3).toFixed(2);r.pc=+(150+rnd()*3500).toFixed(2);r.px=+(r.pc*(1+r.p/100)).toFixed(2)});
 var SECS=Object.keys(bias).sort();
-var V="idx:n50",tiles=[];
+var V="overview",tiles=[];
 function ixRows(name){
   var out=[];(IDX&&IDX[name]||[]).forEach(function(s){var q=DS&&DS[s];if(!q)return;
     out.push({s:s,sec:IND[s]||"Other",v:Math.pow(Math.max(q.t||0,10),0.3),pc:q.p,px:q.c,p:+((q.c/q.p-1)*100).toFixed(2),ok:true,name:NAMES[s]||""})});
@@ -138,8 +147,54 @@ function squarify(it,x,y,w,h){
 }
 function mix(a,b,t){return a.map(function(v,i){return Math.round(v+(b[i]-v)*t)})}
 function col(p){return p>=0?"#168a46":"#c7312b"}
+var OVO=["Nifty 500","Nifty 200","Nifty 100","Nifty Midcap 150","Nifty Smallcap 250","Nifty Next 50","Nifty Midcap 100","Nifty Midcap 50","Nifty Smallcap 100","Nifty LargeMidcap 250","Nifty MidSmallcap 400","Nifty Microcap 250"];
+function viewRows(k){
+  if(k==="idx:n50")return pool();
+  if(k==="idx:sensex")return pool().filter(function(r){return r.sx});
+  return ixRows(k.slice(3));
+}
+function ovKeys(){
+  var k=[["idx:n50","Nifty 50"],["idx:sensex","Sensex (approx.)"]];
+  if(IDX){OVO.forEach(function(n){if(IDX[n])k.push(["ix:"+n,n])});
+    Object.keys(IDX).forEach(function(n){if(n!=="Nifty 50"&&OVO.indexOf(n)<0)k.push(["ix:"+n,n])})}
+  return k;
+}
+function ovFoot(){
+  var f=document.getElementById("foot");
+  if(f)f.textContent=(LIVE?"NSE closing prices for "+fmtDate(ASOF)+". ":(ERR?"Placeholder prices shown. Reason: "+ERR+". ":"Loading prices\u2026 "))+"Tap an index to open its full heatmap. The figure on each card is a simple average of its stocks. [v8]";
+}
+function buildOverview(){
+  var ov=document.getElementById("ov");ov.textContent="";var cards=[];
+  ovKeys().forEach(function(k){
+    var it=viewRows(k[0]).map(function(r){return{s:r.s,v:r.v,p:r.p}});
+    if(!it.length)return;
+    var up=0,sum=0;it.forEach(function(r){if(r.p>=0)up++;sum+=r.p});
+    var c=document.createElement("div");c.className="card";c.setAttribute("role","button");c.tabIndex=0;
+    var h=document.createElement("div");h.className="ch";
+    var nm=document.createElement("b");nm.textContent=k[1];
+    var av=document.createElement("span");av.className=sum>=0?"up":"down";av.textContent=fpc(sum/it.length);
+    h.appendChild(nm);h.appendChild(av);
+    var st=document.createElement("div");st.className="st";st.textContent=it.length+" stocks \u00b7 "+up+" up, "+(it.length-up)+" down";
+    var m=document.createElement("div");m.className="mm";
+    c.appendChild(h);c.appendChild(st);c.appendChild(m);
+    var open=function(){V=k[0];document.getElementById("view").value=V;build()};
+    c.onclick=open;c.onkeydown=function(e){if(e.key==="Enter")open()};
+    ov.appendChild(c);cards.push({m:m,it:it});
+  });
+  cards.forEach(function(o){
+    var w=o.m.clientWidth,h=150;if(!w)return;
+    o.it.sort(function(a,b){return b.v-a.v});squarify(o.it,0,0,w,h);
+    o.it.forEach(function(r){var q=r.r,e=document.createElement("i");
+      e.style.cssText="left:"+q[0]+"px;top:"+q[1]+"px;width:"+Math.max(0,q[2]-1)+"px;height:"+Math.max(0,q[3]-1)+"px;background:"+col(r.p);
+      e.title=r.s+" \u00b7 "+fpc(r.p);o.m.appendChild(e)});
+  });
+  ovFoot();
+}
 function build(){
-  var hm=document.getElementById("hm"),mem=members();
+  var hm=document.getElementById("hm"),ov=document.getElementById("ov");
+  if(V==="overview"){hm.style.display="none";ov.style.display="grid";tiles=[];buildOverview();return}
+  hm.style.display="";ov.style.display="none";
+  var mem=members();
   hm.style.height=mem.length>100?"1200px":"";
   var W=hm.clientWidth,H=hm.clientHeight;
   hm.textContent="";tiles=[];
@@ -167,6 +222,7 @@ function build(){
   paint();
 }
 function paint(){
+  if(V==="overview"){ovFoot();return}
   var up=0,dn=0;
   tiles.forEach(function(t){
     var p=t.r.p,sg=(p>=0?"+":"\u2212")+Math.abs(p).toFixed(2)+"%";
@@ -178,7 +234,7 @@ function paint(){
   });
   var miss=LIVE&&V.indexOf("ix:")!==0?rows.filter(function(r){return !r.ok}).map(function(r){return r.s}):[];
   var f=document.getElementById("foot");
-  if(f)f.textContent=up+" up, "+dn+" down. "+(LIVE?"NSE closing prices for "+fmtDate(ASOF)+". Updates each weekday evening."+(miss.length?" Not found in NSE file: "+miss.join(", ")+".":"")+(V.indexOf("ix:")===0?" Tile size shows value traded that day.":""):(ERR?"Placeholder prices shown. Reason: "+ERR+".":"Loading prices\u2026"))+" [v7]";
+  if(f)f.textContent=up+" up, "+dn+" down. "+(LIVE?"NSE closing prices for "+fmtDate(ASOF)+". Updates each weekday evening."+(miss.length?" Not found in NSE file: "+miss.join(", ")+".":"")+(V.indexOf("ix:")===0?" Tile size shows value traded that day.":""):(ERR?"Placeholder prices shown. Reason: "+ERR+".":"Loading prices\u2026"))+" [v8]";
 }
 function pool(){return LIVE?rows.filter(function(r){return r.ok}):rows}
 function fmtDate(d){return new Date(d+"T00:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
@@ -190,24 +246,25 @@ function pull(){
     LIVE=true;ASOF=j.asof;ERR="";return true;
   }).catch(function(e){ERR=String(e&&e.message||e);return false});
 }
-setInterval(function(){if(document.hidden)return;pull().then(function(ok){if(ok&&cur==="india"){if(V.indexOf("ix:")===0)build();else paint()}})},300000);
-var BROAD=["Nifty 500","Nifty Next 50","Nifty Midcap 100","Nifty Smallcap 100"];
+setInterval(function(){if(document.hidden)return;pull().then(function(ok){if(ok&&cur==="india"){if(V==="overview"||V.indexOf("ix:")===0)build();else paint()}})},300000);
+var BROAD=OVO,MUST=["Nifty 500","Nifty Midcap 150","Nifty Smallcap 250"];
 function buildMenu(){
   var sel=document.getElementById("view"),keep=V;sel.innerHTML="";
   function og(label,items){var g=document.createElement("optgroup");g.label=label;items.forEach(function(i){var o=document.createElement("option");o.value=i[0];o.textContent=i[1];if(i[2])o.disabled=true;g.appendChild(o)});sel.appendChild(g)}
+  og("Overview",[["overview","All indices (overview)"]]);
   if(!IDX){
     og("Indices",[["idx:n50","Nifty 50"],["idx:n500","Nifty 500 (loading)",1],["idx:bank","Nifty Bank"],["idx:mid","Nifty Midcap 100 (loading)",1],["idx:sensex","Sensex (approx.)"]]);
     og("Sectors",SECS.map(function(k){return["sec:"+k,k]}));
   }else{
     var br=[["idx:n50","Nifty 50"]],sc=[];
-    BROAD.forEach(function(n){if(IDX[n])br.push(["ix:"+n,n]);else br.push(["x:"+n,n+" (list not loaded)",1])});
+    BROAD.forEach(function(n){if(IDX[n])br.push(["ix:"+n,n]);else if(MUST.indexOf(n)>=0)br.push(["x:"+n,n+" (list not loaded)",1])});
     br.push(["idx:sensex","Sensex (approx.)"]);
     og("Broad market",br);
     Object.keys(IDX).forEach(function(n){if(n!=="Nifty 50"&&BROAD.indexOf(n)<0)sc.push(["ix:"+n,n])});
     if(sc.length)og("Sectors",sc);
   }
   var ok=Array.prototype.some.call(sel.options,function(o){return o.value===keep&&!o.disabled});
-  V=ok?keep:"idx:n50";sel.value=V;
+  V=ok?keep:"overview";sel.value=V;
 }
 document.getElementById("view").onchange=function(){V=this.value;build()};
 buildMenu();
@@ -315,7 +372,7 @@ function render(){
     if(on){ind.style.width=b.offsetWidth+"px";ind.style.transform="translateX("+(b.offsetLeft)+"px)";}
   });
 }
-function go(k){if(R[k]){cur=k;if(location.hash!=="#"+k)location.hash=k;render();}}
+function go(k){if(R[k]){cur=k;if(k==="india"){V="overview";buildMenu()}if(location.hash!=="#"+k)location.hash=k;render();}}
 
 var nav=document.getElementById("nav");
 keys.forEach(function(k){
@@ -336,7 +393,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(render);
 window.addEventListener("resize",render);
 setInterval(status,30000);
 pull().then(function(ok){if(cur==="india"){if(ok)build();else paint()}});
-fetch("indices.json?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){IDX=j.idx||{};NAMES=j.names||{};IND=j.ind||{};buildMenu()}).catch(function(){});
+fetch("indices.json?t="+Date.now()).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){IDX=j.idx||{};NAMES=j.names||{};IND=j.ind||{};buildMenu();if(cur==="india"&&V==="overview")build()}).catch(function(){});
 </script>
 </body>
 </html>
